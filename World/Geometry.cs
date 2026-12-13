@@ -93,25 +93,35 @@ internal abstract class Geometry(Node3D root, ShaderMaterial material)
     }
 
     protected void Repeat(string key, int range, Action model, float scale = 1, int start = 0)
+        => Repeat(key, range, model, Vector3.One * scale, start);
+
+    protected Transform3D Frame => frame;
+    protected ArrayMesh Model(string key, Action build)
     {
-        if (!models.ContainsKey(key))
-        {
-            var original = (surface, frame, random);
-            Modelling = true;
-            surface = new Surface();
-            frame = Transform3D.Identity;
-            int seed = 17;
-            foreach (char c in key) seed = unchecked(seed * 31 + c);
-            Seed(seed);
-            model();
-            Triangles += surface.Indices.Count / 3;
-            models[key] = surface.MakeMesh();
-            (surface, frame, random) = original;
-            Modelling = false;
-        }
+        if (models.TryGetValue(key, out var existing)) return existing;
+        var original = (surface, frame, random);
+        Modelling = true;
+        surface = new Surface();
+        frame = Transform3D.Identity;
+        int seed = 17;
+        foreach (char c in key) seed = unchecked(seed * 31 + c);
+        Seed(seed);
+        build();
+        Triangles += surface.Indices.Count / 3;
+        var mesh = surface.MakeMesh();
+        mesh.SurfaceSetMaterial(0, material);
+        models[key] = mesh;
+        (surface, frame, random) = original;
+        Modelling = false;
+        return mesh;
+    }
+
+    protected void Repeat(string key, int range, Action model, Vector3 scale, int start = 0)
+    {
+        Model(key, model);
         var cell = (key, FloorToInt(frame.Origin.X / 92), FloorToInt(frame.Origin.Z / 92), range, start);
         if (!batches.TryGetValue(cell, out var list)) batches[cell] = list = new();
-        list.Add(new Transform3D(frame.Basis.Scaled(Vector3.One * scale), frame.Origin));
+        list.Add(new Transform3D(frame.Basis * Basis.FromScale(scale), frame.Origin));
     }
 
     protected void FlushModels()
@@ -122,7 +132,7 @@ internal abstract class Geometry(Node3D root, ShaderMaterial material)
             for (int i = 0; i < transforms.Count; i++) mesh.SetInstanceTransform(i, transforms[i]);
             root.AddChild(new MultiMeshInstance3D
             {
-                Name = cell.Model, Multimesh = mesh, MaterialOverride = material,
+                Name = cell.Model, Multimesh = mesh,
                 VisibilityRangeBegin = cell.Start, VisibilityRangeEnd = cell.Range
             });
         }

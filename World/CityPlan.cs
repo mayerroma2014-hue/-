@@ -3,12 +3,21 @@ using System;
 using System.Collections.Generic;
 using static Godot.Mathf;
 
-internal enum District { Marina, Borgo, Centro, Business, Park, Cathedral }
+internal enum District { Marina, Borgo, Centro, Business, Park, Cathedral, Market }
 internal readonly record struct Plot(float X, float Z, float Width, float Depth, int Floors, int Row, int End, int Style);
 internal sealed record Block(Rect2 Bounds, District Zone, bool Rotated, int Seed, List<Plot> Plots)
 {
     public float Width => Rotated ? Bounds.Size.Y : Bounds.Size.X;
     public float Depth => Rotated ? Bounds.Size.X : Bounds.Size.Y;
+    public float EntryYaw => Rotated ? Pi : Pi / 2;
+    public Vector3 Entry
+    {
+        get
+        {
+            var p = Bounds.GetCenter() + (Rotated ? Vector2.Up : Vector2.Right) * (Width / 2 - .5f);
+            return new(p.X, .18f, p.Y);
+        }
+    }
 }
 
 // Roads are the gaps between parcels. The primary axes always meet the three bridges;
@@ -25,6 +34,8 @@ internal sealed class CityPlan
         new(Cape, Front, Edge - Cape, EastPoint - Front)
     ];
     public readonly List<Block> Blocks = new();
+    public Block Market { get; }
+    public Block Passage { get; }
     public int BuildingCount { get; private set; }
     private readonly Random _streets;
 
@@ -44,6 +55,15 @@ internal sealed class CityPlan
             Split(new(sign < 0 ? -35 : 8, North + 9, 27, 104));
         }
         Add(new(-35, -316, 70, 88), District.Cathedral);
+
+        // Reserve a whole parcel after subdivision so existing seed numbers keep their roads.
+        var west = Blocks.FindAll(b => b.Bounds.End.X < -Canal && b.Bounds.End.Y < 0 && b.Depth >= 36);
+        var site = System.Linq.Enumerable.MinBy(west, b => b.Bounds.GetCenter().DistanceTo(new(-215, -56)) + (b.Zone == District.Park ? 0 : 84))!;
+        Market = site with { Zone = District.Market, Plots = [], Rotated = site.Bounds.Size.Y > site.Bounds.Size.X };
+        Blocks[Blocks.IndexOf(site)] = Market;
+        BuildingCount += 1 - site.Plots.Count;
+        Passage = System.Linq.Enumerable.MinBy(Blocks.FindAll(b => b.Zone == District.Borgo), b =>
+            b.Bounds.GetCenter().DistanceTo(new(-152, -35)) + (b.Depth > 51 ? 100 : 0))!;
     }
 
     private void Split(Rect2 area)

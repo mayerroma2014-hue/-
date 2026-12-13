@@ -9,7 +9,7 @@ internal sealed partial class Town
         foreach (var land in Land)
         {
             var center = land.GetCenter();
-            Box(center.X, -1, center.Y, land.Size.X, 2, land.Size.Y, C("555554", 17), true);
+            Box(center.X, -1, center.Y, land.Size.X, 2, land.Size.Y, C("908175", 18), true);
         }
         Flush("Mainland");
         Seed(163);
@@ -26,13 +26,21 @@ internal sealed partial class Town
             Bank(s * Edge, (point + North) / 2f, s * Half, point - North);
             Bank(s * (Edge + Cape) / 2, point, 0, Edge - Cape);
             Bank(s * Cape, (Front + point) / 2f, -s * Half, point - Front);
-            Bank(s * (Cape + Canal) / 2f, Front, 0, Cape - Canal);
+            if (s == 1)
+            {
+                Bank(129, Front, 0, 68);
+                Bank(216, Front, 0, 68);
+                At(172.5f, 0, Front, 0, PleasurePier);
+            }
+            else Bank(-(Cape + Canal) / 2f, Front, 0, Cape - Canal);
             Bank(s * (Canal + 6) / 2f, -Front, 0, Canal - 6);
             foreach (int t in Signs) Bank(s * Canal, t * (Front + 6) / 2f, -s * Half, Front - 6);
         }
-        At(0, 0, -153, 0, () => RoadMarkings(129));
-        At(0, 0, Cross, Half, () => RoadMarkings(806));
-        foreach (int s in Signs) At(s * 256, 0, 0, Half, () => RoadMarkings(310));
+        SmallCraft();
+        Flush("Moorings");
+        At(0, 0, -148.5f, 0, () => Esplanade(127, true));
+        foreach (int s in Signs) At(s * 253, 0, 0, Half, () => Esplanade(316, false));
+        At(0, 0, Cross, Half, () => Boulevard(821));
         Flush("Avenues");
         foreach (var block in plan.Blocks)
         {
@@ -80,23 +88,16 @@ internal sealed partial class Town
         Flush("Quay");
     }
 
-    private void RoadMarkings(float length)
-    {
-        for (float z = -length / 2 + 4; z < length / 2; z += 8)
-            Box(0, .008f, z, .126f, .01f, 3.5f, C("bbb5a2"));
-        foreach (int s in Signs)
-            for (int i = -5; i <= 5; i++) Box(i * 1.06f, .021f, s * (length / 2 - 3), .54f, .016f, 3.2f, C("d6d0bd"));
-    }
-
     private void BuildBlock(Block b)
     {
         float w = b.Width, d = b.Depth;
         Box(0, .053f, 0, w, .106f, d, C(b.Zone == District.Borgo ? "aa9f90" : "b4aea0", 1));
         foreach (int s in Signs)
         {
-            At(0, 0, s * d / 2, s < 0 ? Pi : 0, () => Sidewalk(w, false));
-            At(s * w / 2, 0, 0, s * Half, () => Sidewalk(d, true));
+            At(0, 0, s * d / 2, s < 0 ? Pi : 0, () => Sidewalk(w, b.Zone == District.Market, b.Zone));
+            At(s * w / 2, 0, 0, s * Half, () => Sidewalk(d, true, b.Zone));
         }
+        if (b.Zone == District.Market) { MarketHall(w, d); return; }
         if (b.Zone == District.Park) { PublicGarden(w, d); return; }
         if (b.Zone == District.Cathedral) { Cathedral(); return; }
         foreach (var plot in b.Plots)
@@ -104,7 +105,8 @@ internal sealed partial class Town
 
         var lot = b.Plots[0];
         float court = Abs(lot.Z) - lot.Depth / 2;
-        Box(0, .101f, 0, w - 7, .032f, 2 * court, C("958876", 2));
+        Box(0, .101f, 0, w - 7, .032f, 2 * court, C("b3967d", 2));
+        if (b.Zone != District.Business) Alley(w, court, b.Zone);
         foreach (int s in Signs)
         {
             float z = court - 1.42f;
@@ -119,9 +121,11 @@ internal sealed partial class Town
         }
     }
 
-    private void Sidewalk(float length, bool passage)
+    private void Sidewalk(float length, bool passage, District zone)
     {
-        Box(0, .069f, 0, length, .138f, .25f, C("a5a092", 5));
+        Box(0, .069f, 0, length, .138f, .25f, C("d6c4aa", 5));
+        Box(0, .024f, .34f, length, .047f, .39f, C("6b6158", 2));
+        Box(0, .109f, -1.96f, length - 3.8f, .013f, .15f, C("7a6453", 2));
         int slots = Max(2, FloorToInt((length - 6) / 8));
         int lamp = Pick(slots);
         for (int i = 0; i < slots; i++)
@@ -130,7 +134,8 @@ internal sealed partial class Town
             if (passage && Abs(x) < 4.4f) continue;
             int prop = Pick(10);
             if (lamp == i) StreetLamp(x, -1);
-            else if (prop < 6) Tree(x, -1.15f, Rand(6.3f, 10.5f));
+            else if (zone == District.Marina && prop < 5) Palm(x, -1.19f, Rand(6.3f, 9.7f));
+            else if (prop < 6) Tree(x, -1.15f, Rand(6.3f, 10.5f), Pick(10) == 0);
             else if (prop == 6) Seat(x, -1.05f, Pi);
             else if (prop == 7) At(x, 0, -1.13f, 0, Planter);
             else if (prop == 8) At(x, 0, -1.17f, 0, () =>
@@ -138,7 +143,9 @@ internal sealed partial class Town
                 Repeat("Bike", 105, () => Bicycle(Jade));
                 Solid(0, .62f, 0, 1.7f, 1.17f, .32f);
             });
-            if (Pick(4) == 0)
+            var p = World(V(x, 0, 1.42f));
+            bool walk = Abs(p.Z - Cross) < 8 || Abs(p.Z) < 8 || (Abs(p.X) < 8 && p.Z > Cross);
+            if (!walk && Pick(4) == 0)
             {
                 _cars++;
                 At(x, 0, 1.42f, Half, () =>
@@ -171,6 +178,8 @@ internal sealed partial class Town
 
     private void PublicGarden(float w, float d)
     {
+        if (Pick(2) == 0 && Min(w, d) > 32) Fountain();
+        else for (int i = -1; i <= 1; i++) At(i * 5.4f, 0, 0, Half, Pergola);
         foreach (int s in Signs)
             foreach (int t in Signs)
             {

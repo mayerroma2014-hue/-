@@ -131,19 +131,39 @@ internal sealed partial class Town
     {
         _trees++;
         Solid(x, h / 2, z, .51f, h, .51f);
-        for (int i = 0; i < 17; i++) Post(x, h * (i + .5f) / 17, z, .29f, h / 17, Wood, 9, .22f);
+        At(x, 0, z, 0, () => Repeat("PalmTrunk", 482, () =>
+        {
+            for (int i = 0; i < 33; i++)
+            {
+                float r = .222f + .113f * Pow(Abs(i - 15) / 17f, 4);
+                Post(0, 8 * (i + .5f) / 33, 0, r, .251f, Tone(C("90745b", 6), Rand(.84f, 1.09f)), 8, r - .028f);
+            }
+        }, V(1, h / 8, 1)));
         for (int i = 0; i < 15; i++)
         {
-            float a = i * 2.4f;
-            var center = V(x, h, z);
-            var p = center + Polar(a, 1.83f, i % 2 == 0 ? 1 : .37f);
-            var tip = center + Polar(a, Rand(2.6f, 3.55f), i % 2 == 0 ? .3f : -1.02f);
-            var leaf = One(C("428453"), C("72a747"), C("5a9d49"));
+            float length = Rand(.87f, 1.15f);
+            int tier = (i % 3 + Pick(2)) % 3;
+            At(x, h, z, i * 2.4f, () => Repeat("Frond" + tier, 362, () => Frond(tier), length));
+        }
+    }
+
+    private void Frond(int tier)
+    {
+        var leaf = C(tier switch { 0 => "517337", 1 => "679849", _ => "779e49" }, 16);
+        Vector3 Spine(float t) => V(.21f * t * t, (3.8f + tier) * t - (5.23f - tier * .58f) * t * t, (3.68f - tier * .29f) * t);
+        for (int i = 0; i < 7; i++) Rod(Spine(i / 7f), Spine((i + 1) / 7f), .061f - .007f * i, leaf, 4);
+        for (int i = 1; i < 23; i++)
+        {
+            float t = i / 24f;
+            float r = (.09f + .54f * Sin(Pi * t)) * Rand(.79f, 1.1f);
+            var a = Spine(t);
+            var b = Spine(t + .055f);
             foreach (int s in Signs)
             {
-                var q = p + Polar(a + Half * s, .43f, -.32f);
-                Face(center, q, p, leaf); Face(center, p, q, leaf);
-                Face(p, q, tip, leaf); Face(p, tip, q, leaf);
+                var tip = a + V(s * r, -.47f * r - .19f * t, .69f * r);
+                var c = Tone(leaf, Rand(.83f, 1.16f));
+                Face(a, tip, b, c);
+                Face(a, b, tip, c);
             }
         }
     }
@@ -155,9 +175,15 @@ internal sealed partial class Town
         Box(0, .73f, 0, width + .11f, .16f, 1.01f, Cream);
         for (float x = -width / 2 + .19f; x < width / 2; x += .31f)
         {
-            Oval(x, .91f, 0, .42f, .32f, .45f, C("578943"), 6, 4, .21f);
+            Oval(x, .91f, 0, .42f, .32f, .45f, C("537b42", 16), 6, 4, .25f);
             var bloom = Flower;
-            for (int i = 0; i < 5; i++) Oval(x + Rand(-.16f, .16f), 1.15f, Rand(-.31f, .31f), .13f, .154f, .13f, bloom, 5, 3);
+            for (int i = 0; i < 5; i++)
+            {
+                float a = x + Rand(-.16f, .16f), b = Rand(-.31f, .31f);
+                float y = 1.16f + .074f * Cos(i * 2.4f);
+                for (int j = 0; j < 4; j++)
+                    Oval(a + .061f * Cos(j * Half), y, b + .061f * Sin(j * Half), .074f, .082f, .074f, bloom, 4, 3);
+            }
         }
     }
 

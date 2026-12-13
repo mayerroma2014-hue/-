@@ -91,7 +91,9 @@ public partial class Walker : CharacterBody3D
             if (_stride > 1.58f)
             {
                 _stride -= 1.58f;
-                _city.GetNodeOrNull<Soundscape>("Soundscape")?.Footstep(Position.Z > 65 && Position.Z < 86);
+                bool timber = Mathf.Abs(Position.X) < 2.65f && Position.Z is > 65 and < 86 ||
+                    Position.X is > 163 and < 182 && Position.Z is > 85 and < 149;
+                _city.GetNodeOrNull<Soundscape>("Soundscape")?.Footstep(timber);
             }
         }
         _eyes.Position = Vector3.Up * (1.65f + .019f * Sin(Tau * _stride / 1.58f) * Min(1, distance * 15));
@@ -150,6 +152,12 @@ public partial class Walker : CharacterBody3D
         Option(routes, "Канал", () => Visit(new(0, .18f, -59), 0, .13f));
         Option(routes, "Площадь Дуомо", () => Visit(new(5, .18f, -223), .1f, .31f));
         Option(routes, "Деловой центр", () => Visit(new(116, .18f, -220), -Pi / 2, .32f));
+        var walks = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        column.AddChild(walks);
+        void Enter(Block block) => Visit(block.Entry, block.EntryYaw, .18f);
+        Option(walks, "Дворики Борго", () => Enter(_city.Plan.Passage));
+        Option(walks, "Крытый рынок", () => Enter(_city.Plan.Market));
+        Option(walks, "Луна-парк", () => Visit(new(112.5f, .18f, 82.7f), -2.14f, .296f));
         Text("Номер города", 18, "ffedc4");
         var generator = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         column.AddChild(generator);

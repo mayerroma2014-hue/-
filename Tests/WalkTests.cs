@@ -23,6 +23,9 @@ public partial class WalkTests : Node
         for (int n = 0; n < 64; n++)
         {
             var layout = new CityPlan(1 + n * 137);
+            if (layout.Market.Zone != District.Market || layout.Market.Depth < 36 || layout.Market.Width < 36 ||
+                layout.Passage.Plots.Count == 0 || !layout.Blocks.Contains(layout.Market))
+                throw new InvalidOperationException("Missing landmark site or passage");
             foreach (var block in layout.Blocks)
             {
                 if (layout.Blocks.Exists(other => other != block && other.Bounds.Intersects(block.Bounds)))
@@ -60,6 +63,25 @@ public partial class WalkTests : Node
             Check(!Blocked(-65, 0, -346, 0), "West bridge to the outer promenade");
             Check(!Blocked(-410, -220, 820, 0), "Cross-town avenue");
             Check(Blocked(418, -220, 4, 0), "Mainland quay rail");
+            void CheckPassage(Block block)
+            {
+                var p = block.Entry;
+                var delta = (block.Rotated ? Vector3.Back : Vector3.Left) * (block.Width - 1);
+                Check(!Blocked(p.X, p.Z, delta.X, delta.Z), $"{block.Zone}: clear walk through parcel from menu entrance");
+            }
+            CheckPassage(city.Plan.Market);
+            CheckPassage(city.Plan.Passage);
+            Check(!Blocked(172.5f, 82, 0, 32), "Pier opens onto the promenade");
+            Check(Blocked(172.5f, 114, 0, 9), "Wheel platform is solid");
+            Check(!Blocked(180, 82, 0, 65), "Pass the wheel to the sea overlook");
+            Check(Blocked(172.5f, 146, 0, 6), "Pier end has railings");
+            Check(!Blocked(112.5f, 82.7f, 58, 0), "Reach the wheel from the quayside viewpoint");
+            var wheel = city.GetNode<PierWheel>("Streets/Ruota");
+            var car = wheel.GetChild<MeshInstance3D>(0);
+            var initial = car.GlobalPosition;
+            wheel._Process(37);
+            Check(wheel.GetChildCount() == 24 && car.GlobalPosition.DistanceTo(initial) > 30 &&
+                car.GlobalBasis.Y.IsEqualApprox(Vector3.Up), "Wheel revolves with upright gondolas");
             Check(city.Plan.BuildingCount > 500, "Generated mainland contains hundreds of buildings");
             CheckPlans(city.Plan, city.CitySeed);
             Check(!Blocked(1.26f, 9, 0, 75), "Walk through flag street and the port arch to the pier");
@@ -84,6 +106,8 @@ public partial class WalkTests : Node
             for (int i = 0; i < 5; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             Check(city.Plan != old && city.CitySeed == 402 && city.Evening && walker.IsOnFloor(), "Regeneration preserves time and player support");
             Check(!Blocked(0, -57, 0, -180) && Blocked(82, 0, 0, 8), "Regenerated bridge and avenue are walkable");
+            CheckPassage(city.Plan.Market);
+            CheckPassage(city.Plan.Passage);
             GD.Print($"Passed {_checks} city checks");
             GetTree().Quit();
         }

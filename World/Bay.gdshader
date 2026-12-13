@@ -26,7 +26,10 @@ void fragment() {
     float spec = max(dot(reflect(-ray,n),sun_dir),0.);
     float fresnel = pow(1.-max(dot(ray,n),0.),4.);
     vec3 sea = mix(vec3(.036,.24,.245),vec3(.018,.102,.165),smoothstep(2.,26.,edge+a*2.));
-    sea *= (1. + a*.18 + b*.11)*(1.-.82*dusk);
+    float ripple = waves(world.xz*vec2(1.6,4.6)+warp,TIME*1.75);
+    sea *= (1. + a*.25 + b*.17 + ripple*.1)*(1.-.82*dusk);
+    float glints = smoothstep(.55,.91,a*.48 + ripple*.61 + b*.23);
+    sea += vec3(.43,.64,.62)*glints*(1.-dusk*.83);
     sea += fresnel*mix(vec3(.21,.34,.38),vec3(.22,.07,.12),dusk);
     sea += vec3(1.,.72,.39)*(pow(spec,110.)*1.7 + pow(spec,500.)*3.);
     float surf = 1. - smoothstep(.15,1.1,edge+a*.52+.32*sin(TIME+world.x*.7+world.z*.52));

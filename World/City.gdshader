@@ -14,7 +14,7 @@ float hash(vec2 p) {
 }
 void vertex() {
     pos = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
-    norm = MODEL_NORMAL_MATRIX * NORMAL;
+    norm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
 // Colour alpha encodes surface type. Stone joints fade into the base colour in the distance.
@@ -83,7 +83,7 @@ void fragment() {
         vec2 cell = fract(UV);
         vec2 offset = abs(cell-.5);
         vec2 px = max(fwidth(UV),vec2(.001));
-        float room = hash(floor(UV)+round(COLOR.rb*255.));
+        float room = hash(floor(UV)+round(COLOR.rb*255.)+round(norm.xz*dot(pos,norm)));
         bool shop = type == 15, glass = type >= 14;
         vec2 opening = glass ? vec2(.479, shop ? .457 : .387) : vec2(type==13 ? .333 : .217,.322);
         vec2 envelope = offset - opening;
@@ -106,7 +106,19 @@ void fragment() {
         }
         float reflection = smoothstep(.2,.7,cell.y);
         vec3 pane = glazing(ray,norm,room,reflection);
-        if (type==14) pane = mix(pane,paint,.27);
+        vec2 slope = vec2(dot(ray.xz,vec2(norm.z,-norm.x)),ray.y)/max(.24,abs(dot(ray,norm)));
+        vec2 interior_uv = cell + slope * (glass ? .63 : .21);
+        if (type==14) {
+            float light = smoothstep(.18,.92,reflection);
+            pane = mix(pane,paint,.42);
+            pane += vec3(.15,.19,.21)*light*(1.-dusk);
+            pane *= 1.-.21*step(.93,fract(interior_uv.x*2.));
+        } else if (!shop) {
+            float fabric = smoothstep(.065+.105*room,.098+.105*room,abs(interior_uv.x-.5));
+            float pleat = .81+.16*cos(interior_uv.x*93.);
+            pane = mix(pane,vec3(.82,.735,.62)*pleat,.43*fabric*step(.28,room));
+            pane *= .82+.18*smoothstep(.05,.4,interior_uv.y);
+        }
         float bars = min(abs(cell.x-.5),abs(cell.y-.615));
         if (glass) bars = min(abs(cell.x-.5),abs(cell.y-.735));
         float frame = (1.-smoothstep(.007-aa,.012+aa,bars)) * (1.-smoothstep(.025,.085,aa));
@@ -140,6 +152,16 @@ void fragment() {
         paint *= .81 + age*.38 + grain*.21;
         paint *= 1.-.22*smoothstep(.6,.8,noise2(pos.xz*vec2(.18,1.5)));
         ROUGHNESS = .77 + grain*.21;
+    } else if (type == 18) {
+        vec2 p = vec2(pos.x + pos.z, pos.z - pos.x) * vec2(1.78, 3.45);
+        paint *= blocks(p + .075*age, .087, .45) * (.83 + .31*age + grain*.135);
+        ROUGHNESS = .69 + age*.21;
+    } else if (type == 19) {
+        vec2 p = pos.xz * .86;
+        vec2 motif = abs(fract(p)-.5);
+        float inlay = 1.-smoothstep(.025,.046,abs(motif.x+motif.y-.37));
+        paint = mix(paint,vec3(.43,.32,.25),inlay*.73);
+        paint *= blocks(p*8.,.08,.31);
     }
     if (pos.y < 1.0) {
         float contact = texture(contacts,pos.xz/contact_span+.5).r;

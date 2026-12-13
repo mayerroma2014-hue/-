@@ -18,6 +18,8 @@ public partial class City : Node3D
 
     public override void _Ready()
     {
+        // A headless editor only imports or exports assets and may unload C# mid-build.
+        if (Engine.IsEditorHint() && DisplayServer.GetName() == "headless") return;
         var district = new Node3D { Name = "Port" };
         AddChild(district);
         _paint = new ShaderMaterial { Shader = GD.Load<Shader>("res://World/City.gdshader") };
@@ -33,8 +35,8 @@ public partial class City : Node3D
             TonemapWhite = 5.7f,
             TonemapExposure = .96f,
             AdjustmentEnabled = true,
-            AdjustmentContrast = 1.08f,
-            AdjustmentSaturation = .83f,
+            AdjustmentContrast = 1.1f,
+            AdjustmentSaturation = 1.03f,
             SsaoEnabled = true,
             SsaoRadius = 1.35f,
             SsaoIntensity = 3.6f,
@@ -45,7 +47,7 @@ public partial class City : Node3D
             GlowIntensity = .34f,
             GlowHdrThreshold = 1.62f,
             FogEnabled = true,
-            FogDensity = .0008f,
+            FogDensity = .00058f,
             FogSkyAffect = 0,
             FogSunScatter = .05f,
             FogAerialPerspective = .22f
@@ -107,8 +109,8 @@ public partial class City : Node3D
         _sun.LookAt(-dir, Vector3.Up);
         _sun.LightEnergy = Lerp(2.35f, .72f, t);
         _sun.LightColor = new Color("fff1d5").Lerp(new Color("ff9870"), t);
-        _air.AmbientLightEnergy = Lerp(.53f, .43f, t);
-        _air.AmbientLightColor = new Color("c6dcff").Lerp(new Color("a6b5ed"), t);
+        _air.AmbientLightEnergy = Lerp(.66f, .44f, t);
+        _air.AmbientLightColor = new Color("cfdef8").Lerp(new Color("a6b5ed"), t);
         _air.FogLightColor = new Color("a4cce3").Lerp(new Color("ff9d7e"), t);
         _air.FogLightEnergy = Lerp(.7f, .59f, t);
         _paint.SetShaderParameter("dusk", t);

@@ -1,0 +1,10 @@
+.godot/
+.mono/
+.vs/
+.idea/
+bin/
+obj/
+builds/
+*.user
+*.tmp
+.DS_Store

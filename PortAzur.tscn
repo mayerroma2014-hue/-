@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://City.cs" id="1_city"]
+[ext_resource type="Script" path="res://Walker.cs" id="2_walker"]
+
+[sub_resource type="CapsuleShape3D" id="WalkerShape"]
+radius = 0.33
+height = 1.78
+
+[node name="PortAzur" type="Node3D"]
+script = ExtResource("1_city")
+
+[node name="Walker" type="CharacterBody3D" parent="."]
+position = Vector3(-5, 0.14, 14)
+floor_snap_length = 0.3
+script = ExtResource("2_walker")
+
+[node name="Body" type="CollisionShape3D" parent="Walker"]
+position = Vector3(0, 0.89, 0)
+shape = SubResource("WalkerShape")
+
+[node name="Eyes" type="Camera3D" parent="Walker"]
+position = Vector3(0, 1.65, 0)
+near = 0.05
+far = 620.0
+fov = 69.0
+current = true

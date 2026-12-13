@@ -4,12 +4,13 @@ using static Godot.Mathf;
 internal sealed partial class Town
 {
     private static readonly string[] Shops = ["GELATO", "FIORI", "LIMONE", "CAFFÈ", "LIBRERIA", "MARINA", "PANE", "RISTORANTE", "LA PERLA", "OLIVA", "STUDIO", "VINO", "POSTA", "PIZZA", "AL SOLE"];
-    private static readonly string[] Stuccos = ["e98e66", "f8d393", "ffc686", "dfa09a", "f9dfb2", "94bfbb", "eeaf52", "edac87", "e8ceac", "c2d1ac", "f5a596"];
+    private static readonly string[] Stuccos = ["c7896a", "d8b887", "d3a576", "c08e7c", "e0cdb0", "8baaa3", "d5a066", "c6967c", "c0b39e", "adad92", "d39e8e"];
     private int _shopIndex = 2;
 
     private void House(float w, float d, int floors, int end, bool shopBack)
     {
         _houses++;
+        floors++;
         float h = 1 + floors * 3.2f;
         Color wall = C(One(Stuccos), 3);
         Color shutters = One(Jade, C("31586a"), C("557866"), C("865146"), C("386965"));

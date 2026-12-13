@@ -9,6 +9,9 @@ public partial class City : Node3D
     private DirectionalLight3D _sun = null!;
     private Godot.Environment _air = null!;
     private float _light;
+    private Node3D? _streets;
+    [Export(PropertyHint.Range, "1,999999,1")] public int CitySeed { get; set; } = 8709;
+    internal CityPlan Plan { get; private set; } = null!;
     public bool Evening { get; private set; }
     public static readonly Vector3 TowerDoor = new(0, 0, -7.2f);
     public static readonly Vector3 Lookout = new(1.08f, 16.86f, -8.74f);
@@ -30,8 +33,8 @@ public partial class City : Node3D
             TonemapWhite = 5.7f,
             TonemapExposure = .96f,
             AdjustmentEnabled = true,
-            AdjustmentContrast = 1.13f,
-            AdjustmentSaturation = 1.16f,
+            AdjustmentContrast = 1.08f,
+            AdjustmentSaturation = .83f,
             SsaoEnabled = true,
             SsaoRadius = 1.35f,
             SsaoIntensity = 3.6f,
@@ -42,7 +45,7 @@ public partial class City : Node3D
             GlowIntensity = .34f,
             GlowHdrThreshold = 1.62f,
             FogEnabled = true,
-            FogDensity = .0012f,
+            FogDensity = .0008f,
             FogSkyAffect = 0,
             FogSunScatter = .05f,
             FogAerialPerspective = .22f
@@ -58,7 +61,7 @@ public partial class City : Node3D
             DirectionalShadowBlendSplits = true
         };
         district.AddChild(_sun);
-        var sea = new PlaneMesh { Size = new(900, 900), SubdivideDepth = 254, SubdivideWidth = 254 };
+        var sea = new PlaneMesh { Size = new(2900, 2900), SubdivideDepth = 254, SubdivideWidth = 254 };
         district.AddChild(new MeshInstance3D
         {
             Name = "Bay",
@@ -67,10 +70,20 @@ public partial class City : Node3D
             Position = new(0, -1.05f, 0),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
-        new Town(district, _paint).Build();
-        SetLight(0);
+        Generate(CitySeed);
         if (!Engine.IsEditorHint() && AudioServer.GetDriverName() != "Dummy") AddChild(new Soundscape());
         SetProcess(false);
+    }
+
+    public void Generate(int seed)
+    {
+        CitySeed = Clamp(seed, 1, 999999);
+        Plan = new CityPlan(CitySeed);
+        _streets?.Free();
+        _streets = new Node3D { Name = "Streets" };
+        AddChild(_streets);
+        new Town(_streets, _paint).Build(Plan);
+        SetLight(_light);
     }
 
     public void ChangeTime(bool evening, bool instant = false)
@@ -90,7 +103,7 @@ public partial class City : Node3D
     private void SetLight(float t)
     {
         _light = t;
-        var dir = new Vector3(.58f, Lerp(.84f, .11f, t), .55f).Normalized();
+        var dir = new Vector3(.47f, Lerp(.65f, .11f, t), .68f).Normalized();
         _sun.LookAt(-dir, Vector3.Up);
         _sun.LightEnergy = Lerp(2.35f, .72f, t);
         _sun.LightColor = new Color("fff1d5").Lerp(new Color("ff9870"), t);

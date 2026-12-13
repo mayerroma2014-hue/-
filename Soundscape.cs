@@ -65,7 +65,13 @@ public partial class Soundscape : Node
     public override void _Process(double delta)
     {
         var p = _walker.Position;
-        _waves.VolumeDb = -33 + 26 * SmoothStep(36, 67, Max(Abs(p.X), Abs(p.Z)));
+        float x = Abs(p.X);
+        float shore = x < 95 && p.Z > -85 ? Max(0, Min(71 - x, 65 - Abs(p.Z))) :
+            new Vector2(Max(0, x - 95), Max(0, -85 - p.Z)).Length();
+        float cape = p.X < 0 ? CityPlan.WestPoint : CityPlan.EastPoint;
+        float beach = Max(CityPlan.Front - p.Z, x < CityPlan.Cape ? 0 : Min(x - CityPlan.Cape, cape - p.Z));
+        shore = Min(shore, Min(Min(CityPlan.Edge - x, p.Z - CityPlan.North), beach));
+        _waves.VolumeDb = -34 + 26 * (1 - SmoothStep(0, 32, shore));
     }
 
     private static AudioStreamWav Sound(float seconds, Func<float, float> sample, bool loop = false)

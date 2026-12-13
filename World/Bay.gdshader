@@ -14,15 +14,22 @@ void vertex() {
 void fragment() {
     vec3 ray = normalize(CAMERA_POSITION_WORLD - world);
     float edge = length(max(abs(world.xz)-vec2(71.,65.),vec2(0.)));
-    float a = waves(world.xz,TIME*1.2);
-    float b = waves(world.zx*1.5,TIME*.9);
-    vec3 n = normalize(vec3(a*.19,1.,b*.24));
+    vec2 p = vec2(abs(world.x), world.z);
+    edge = min(edge, length(max(vec2(95.-p.x, p.y-85.),vec2(0.))));
+    edge = min(edge, length(max(vec2(250.-p.x, p.y-(world.x<0.?175.:235.)),vec2(0.))));
+    edge = min(edge, max(0.,p.y+85.));
+    if(p.x>420. || p.y < -438.) edge = max(edge, max(p.x-420., -438.-p.y));
+    vec2 warp = vec2(sin(world.z*.44+TIME*.28),cos(world.x*.81+world.z*.62+TIME*.31));
+    float a = waves(world.xz+.52*warp,TIME*1.2);
+    float b = waves(world.zx*1.5+.75*warp,TIME*.9);
+    vec3 n = normalize(vec3(a*.17,1.,b*.21));
     float spec = max(dot(reflect(-ray,n),sun_dir),0.);
     float fresnel = pow(1.-max(dot(ray,n),0.),4.);
-    vec3 sea = mix(vec3(.027,.55,.48),vec3(.015,.245,.36),smoothstep(2.,26.,edge+a*2.));
+    vec3 sea = mix(vec3(.036,.24,.245),vec3(.018,.102,.165),smoothstep(2.,26.,edge+a*2.));
     sea *= (1. + a*.18 + b*.11)*(1.-.82*dusk);
     sea += fresnel*mix(vec3(.21,.34,.38),vec3(.22,.07,.12),dusk);
     sea += vec3(1.,.72,.39)*(pow(spec,110.)*1.7 + pow(spec,500.)*3.);
     float surf = 1. - smoothstep(.15,1.1,edge+a*.52+.32*sin(TIME+world.x*.7+world.z*.52));
-    ALBEDO = sea + (1.-dusk*.72)*(surf*.54 + smoothstep(.75,.95,a)*.25);
+    sea *= .67 + .33*smoothstep(0.,7.,edge);
+    ALBEDO = sea + (1.-dusk*.72)*(surf*.21 + smoothstep(.78,.97,a)*.14);
 }

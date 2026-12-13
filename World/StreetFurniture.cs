@@ -21,6 +21,7 @@ internal sealed partial class Town
 
     private void Lantern(Vector3 p, float range, string tint)
     {
+        if (Modelling) return;
         var light = new OmniLight3D
         {
             Position = World(p),
@@ -111,8 +112,8 @@ internal sealed partial class Town
 
     private void Car()
     {
-        _cars++;
-        Color body = One(C("e6b344"), Red, C("7bbcb0"), C("f6e6c5"), C("4b829d"), C("943833"));
+        if (!Modelling) _cars++;
+        Color body = One(C("969899"), C("38404b"), C("657b78"), C("dfdbcf"), C("34516a"), C("883c34"));
         Color chrome = C("c9d3cd"), tire = C("28282d");
         Solid(0, .73f, 0, 1.79f, 1.47f, 3.95f);
         Taper(0, .47f, 0, 1.63f, .39f, 3.91f, 1.84f, 4.09f, body);

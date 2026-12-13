@@ -17,7 +17,7 @@ internal sealed partial class Town(Node3D root, ShaderMaterial paint) : Geometry
     private Color Flower => One(C("ee3b67"), C("f55136"), C("ffba32"), C("fff1ce"));
     private int _houses, _trees, _cars;
 
-    public void Build()
+    public void Build(CityPlan plan)
     {
         Hills();
         Box(0, -1, 0, 142, 2, 130, C("918580", 2), true);
@@ -44,8 +44,10 @@ internal sealed partial class Town(Node3D root, ShaderMaterial paint) : Geometry
             }
         Streets();
         Harbour();
+        Mainland(plan);
+        FlushModels();
         BakeContacts();
-        GD.Print($"Port Azur: {_houses} buildings, {_trees} trees, {_cars} parked cars, {Colliders} colliders, {Triangles} triangles.");
+        GD.Print($"Port Azur: {plan.Blocks.Count + 9} blocks, {_houses} buildings, {_trees} trees, {_cars} parked cars, {Colliders} colliders, {Triangles} unique triangles.");
     }
 
     private void Pavement(int i, int j)

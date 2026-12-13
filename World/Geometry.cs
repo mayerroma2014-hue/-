@@ -7,16 +7,44 @@ using static Godot.Mathf;
 internal abstract class Geometry(Node3D root, ShaderMaterial material)
 {
     protected const float Half = Pi / 2;
-    private readonly List<Vector3> vertices = new();
-    private readonly List<Vector3> normals = new();
-    private readonly List<Color> colors = new();
-    private readonly List<int> indices = new();
-    private readonly Random random = new(8709);
+    private sealed class Surface
+    {
+        public readonly List<Vector3> Vertices = new(), Normals = new();
+        public readonly List<Color> Colors = new();
+        public readonly List<Vector2> Uvs = new();
+        public readonly List<int> Indices = new();
+
+        public ArrayMesh MakeMesh()
+        {
+            using var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = Vertices.ToArray();
+            arrays[(int)Mesh.ArrayType.Normal] = Normals.ToArray();
+            arrays[(int)Mesh.ArrayType.Color] = Colors.ToArray();
+            arrays[(int)Mesh.ArrayType.TexUV] = Uvs.ToArray();
+            arrays[(int)Mesh.ArrayType.Index] = Indices.ToArray();
+            var mesh = new ArrayMesh();
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            Vertices.Clear(); Normals.Clear(); Colors.Clear(); Uvs.Clear(); Indices.Clear();
+            return mesh;
+        }
+    }
+    private Surface surface = new();
+    private readonly Surface detail = new();
+    private readonly Dictionary<string, ArrayMesh> models = new();
+    private readonly Dictionary<(string Model, int X, int Z, int Range, int Start), List<Transform3D>> batches = new();
+    private Random random = new(8709);
+    protected void Seed(int seed) => random = new Random(seed);
+    protected bool Modelling { get; private set; }
     private readonly Dictionary<string, Color> paint = new();
     private Transform3D frame = Transform3D.Identity;
     private StaticBody3D? body;
     private readonly ContactMap contacts = new();
-    protected void BakeContacts() => material.SetShaderParameter("contacts", contacts.Bake());
+    protected void BakeContacts()
+    {
+        material.SetShaderParameter("contact_span", ContactMap.Span);
+        material.SetShaderParameter("contacts", contacts.Bake());
+    }
     protected Node3D Root => root;
     protected int Triangles { get; private set; }
     protected int Colliders { get; private set; }
@@ -45,26 +73,64 @@ internal abstract class Geometry(Node3D root, ShaderMaterial material)
 
     protected void Flush(string name, bool shadows = true)
     {
-        if (vertices.Count == 0) return;
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
-        arrays[(int)Mesh.ArrayType.Color] = colors.ToArray();
-        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        var instance = new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = material };
+        if (surface.Vertices.Count == 0) return;
+        Triangles += surface.Indices.Count / 3 + detail.Indices.Count / 3;
+        var instance = new MeshInstance3D { Name = name, Mesh = surface.MakeMesh(), MaterialOverride = material };
         if (!shadows) instance.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         root.AddChild(instance);
         if (body != null) instance.AddChild(body);
         body = null;
-        Triangles += indices.Count / 3;
-        vertices.Clear(); normals.Clear(); colors.Clear(); indices.Clear();
+        if (detail.Vertices.Count > 0)
+            instance.AddChild(new MeshInstance3D { Name = "StreetDetail", Mesh = detail.MakeMesh(), MaterialOverride = material, VisibilityRangeEnd = 155 });
+    }
+
+    protected void Nearby(Action build)
+    {
+        var original = surface;
+        surface = detail;
+        build();
+        surface = original;
+    }
+
+    protected void Repeat(string key, int range, Action model, float scale = 1, int start = 0)
+    {
+        if (!models.ContainsKey(key))
+        {
+            var original = (surface, frame, random);
+            Modelling = true;
+            surface = new Surface();
+            frame = Transform3D.Identity;
+            int seed = 17;
+            foreach (char c in key) seed = unchecked(seed * 31 + c);
+            Seed(seed);
+            model();
+            Triangles += surface.Indices.Count / 3;
+            models[key] = surface.MakeMesh();
+            (surface, frame, random) = original;
+            Modelling = false;
+        }
+        var cell = (key, FloorToInt(frame.Origin.X / 92), FloorToInt(frame.Origin.Z / 92), range, start);
+        if (!batches.TryGetValue(cell, out var list)) batches[cell] = list = new();
+        list.Add(new Transform3D(frame.Basis.Scaled(Vector3.One * scale), frame.Origin));
+    }
+
+    protected void FlushModels()
+    {
+        foreach (var (cell, transforms) in batches)
+        {
+            var mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = models[cell.Model], InstanceCount = transforms.Count };
+            for (int i = 0; i < transforms.Count; i++) mesh.SetInstanceTransform(i, transforms[i]);
+            root.AddChild(new MultiMeshInstance3D
+            {
+                Name = cell.Model, Multimesh = mesh, MaterialOverride = material,
+                VisibilityRangeBegin = cell.Start, VisibilityRangeEnd = cell.Range
+            });
+        }
     }
 
     protected void Solid(float x, float y, float z, float w, float h, float d)
     {
+        if (Modelling) return;
         body ??= new StaticBody3D { Name = "Streetscape" };
         var position = new Transform3D(frame.Basis, World(V(x, y, z)));
         var size = V(w, h, d);
@@ -94,16 +160,28 @@ internal abstract class Geometry(Node3D root, ShaderMaterial material)
         });
     }
 
-    private void Vertex(Vector3 position, Vector3 normal, Color color)
+    private void Vertex(Vector3 position, Vector3 normal, Color color, Vector2 uv = default)
     {
-        vertices.Add(World(position)); normals.Add(normal); colors.Add(color);
+        surface.Vertices.Add(World(position)); surface.Normals.Add(normal); surface.Colors.Add(color); surface.Uvs.Add(uv);
+    }
+
+    protected void Panel(float width, float bottom, float height, float z, int columns, int rows, Color color)
+    {
+        var normal = frame.Basis.Z;
+        int i = surface.Vertices.Count;
+        Vertex(V(-width / 2, bottom, z), normal, color, new(0, 0));
+        Vertex(V(width / 2, bottom, z), normal, color, new(columns, 0));
+        Vertex(V(width / 2, bottom + height, z), normal, color, new(columns, rows));
+        Vertex(V(-width / 2, bottom + height, z), normal, color, new(0, rows));
+        surface.Indices.AddRange([i, i+2, i+1, i, i+3, i+2]);
     }
 
     // Author faces counterclockwise around the outward normal. Godot indices are clockwise.
     protected void Face(Vector3 a, Vector3 b, Vector3 c, Color color, Vector3? d = null)
     {
         var n = frame.Basis * (b - a).Cross(c - a).Normalized();
-        int i = vertices.Count;
+        int i = surface.Vertices.Count;
+        var indices = surface.Indices;
         Vertex(a, n, color); Vertex(b, n, color); Vertex(c, n, color);
         indices.Add(i); indices.Add(i + 2); indices.Add(i + 1);
         if (d is Vector3 last)

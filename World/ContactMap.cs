@@ -4,8 +4,9 @@ using static Godot.Mathf;
 // A shared ground occlusion map keeps small props grounded in shadow and past the SSAO range.
 internal sealed class ContactMap
 {
-    private const int Size = 1536;
-    private const float Scale = Size / 220f;
+    public const float Span = 904;
+    private const int Size = 4096;
+    private const float Scale = Size / Span;
     private readonly byte[] _pixels = new byte[Size * Size];
 
     public void Stamp(Transform3D transform, Vector3 size)
@@ -13,10 +14,11 @@ internal sealed class ContactMap
         var p = transform.Origin;
         if (p.Y + size.Y / 2 < .27f || p.Y - size.Y / 2 > .4f) return;
         float reach = Clamp(size.Y * .24f, .45f, 2.4f);
-        float extent = (Max(size.X, size.Z) * .72f + reach) * Scale;
+        var half = (transform.Basis.X.Abs() * size.X + transform.Basis.Z.Abs() * size.Z) * .5f;
+        float dx = (half.X + reach) * Scale, dz = (half.Z + reach) * Scale;
         float cx = Size * .5f + p.X * Scale - .5f, cz = Size * .5f + p.Z * Scale - .5f;
-        int left = Max(0, FloorToInt(cx - extent)), right = Min(Size - 1, CeilToInt(cx + extent));
-        int top = Max(0, FloorToInt(cz - extent)), bottom = Min(Size - 1, CeilToInt(cz + extent));
+        int left = Max(0, FloorToInt(cx - dx)), right = Min(Size - 1, CeilToInt(cx + dx));
+        int top = Max(0, FloorToInt(cz - dz)), bottom = Min(Size - 1, CeilToInt(cz + dz));
         for (int z = top; z <= bottom; z++)
             for (int x = left; x <= right; x++)
             {

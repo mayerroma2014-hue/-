@@ -5,24 +5,23 @@ internal sealed partial class Town
 {
     private void Hills()
     {
-        for (int i = 0; i < 50; i++)
+        using var noise = new FastNoiseLite { Seed = 347, Frequency = .0026f, FractalOctaves = 5 };
+        Vector3 Peak(int i, int j)
         {
-            float a = i * Tau / 50;
-            if (i < 3 || i > 46) continue;
-            var p = Polar(a, Rand(187, 284));
-            float h = Rand(24, 71);
-            At(p.X, -8, p.Z, a, () =>
-            {
-                Oval(0, 0, 0, 66, h, 58, One(C("789790"), C("66888c"), C("859384")), 11, 8, .19f);
-                Oval(0, 0, -21, 45, h * .59f, 51, C("587f67"), 10, 7, .22f);
-                for (int k = 0; k < 6; k++)
-                {
-                    float x = Rand(-31, 31), y = Rand(13, 24);
-                    Box(x, y * .5f - 1, -52, 7, y, 6, Stone);
-                    Taper(x, y, -52, 8, 2.9f, 7, 4, .32f, Red);
-                }
-            });
+            float a = .33f + (Tau - .66f) * i / 420;
+            float r = 487 / Max(Abs(Sin(a)), Abs(Cos(a))) + j * 11;
+            var p = Polar(a, r);
+            float h = 85 + 86 * noise.GetNoise2D(p.X, p.Z) + 23 * Sin(6 * a) + 8 * noise.GetNoise2D(p.X * 6, p.Z * 6);
+            p.Y = -8 + h * SmoothStep(0, 18, j) * (1 - SmoothStep(23, 32, j)) * SmoothStep(0, 28, Min(i, 420 - i));
+            return p;
         }
+        for (int i = 0; i < 420; i++)
+            for (int j = 0; j < 32; j++)
+            {
+                var a = Peak(i,j); var b = Peak(i+1,j); var c = Peak(i+1,j+1); var d = Peak(i,j+1);
+                var tint = C("445c48").Lerp(C("807c70"), SmoothStep(55, 130, a.Y));
+                Face(a, d, b, tint); Face(b, d, c, tint);
+            }
         Flush("Riviera", false);
     }
 
@@ -72,12 +71,12 @@ internal sealed partial class Town
 
     private void Promenade(float length, bool pier)
     {
-        if (pier) foreach (int s in Signs) At((length + 2.55f) / 2 * s, 0, 0, 0, () => Rail(length - 2.55f));
-        else Rail(2 * length);
+        float gap = pier ? 2.55f : 6;
+        foreach (int s in Signs) At((length + gap) / 2 * s, 0, 0, 0, () => Rail(length - gap));
         for (int k = -4; k <= 4; k++)
         {
             float x = k * 14;
-            if (pier && k == 0) continue;
+            if (k == 0) continue;
             Lamp(x + 2, -.79f);
             if (k % 3 == 0) At(x + 2.82f, 0, -1.5f, .22f, () => Bicycle(Jade));
             else if (k % 2 == 0) At(x + .52f, 0, 0, 0, Lifebuoy);

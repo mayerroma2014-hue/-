@@ -22,6 +22,6 @@ shape = SubResource("WalkerShape")
 [node name="Eyes" type="Camera3D" parent="Walker"]
 position = Vector3(0, 1.65, 0)
 near = 0.05
-far = 620.0
+far = 1800.0
 fov = 69.0
 current = true

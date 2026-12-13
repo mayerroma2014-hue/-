@@ -24,6 +24,12 @@ public partial class Walker : CharacterBody3D
 
     private void Restart() => Place(new(-5, .16f, 14), -.218f, .266f);
 
+    private void Visit(Vector3 feet, float yaw, float pitch)
+    {
+        Place(feet, yaw, pitch);
+        Pause(false);
+    }
+
     private void Place(Vector3 feet, float yaw, float pitch)
     {
         Position = feet;
@@ -132,6 +138,32 @@ public partial class Walker : CharacterBody3D
         _resume = Action("Продолжить   ·   Esc", () => Pause(false));
         Action("День / вечер   ·   T", () => { _city.ChangeTime(!_city.Evening); Pause(false); });
         Action("Вернуться на площадь   ·   R", () => { Restart(); Pause(false); });
+        var routes = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        column.AddChild(routes);
+        void Option(HBoxContainer row, string text, System.Action action)
+        {
+            var button = new Button { Text = text, CustomMinimumSize = new(162, 45) };
+            button.AddThemeFontSizeOverride("font_size", 18);
+            button.Pressed += action;
+            row.AddChild(button);
+        }
+        Option(routes, "Канал", () => Visit(new(0, .18f, -59), 0, .13f));
+        Option(routes, "Площадь Дуомо", () => Visit(new(5, .18f, -223), .1f, .31f));
+        Option(routes, "Деловой центр", () => Visit(new(116, .18f, -220), -Pi / 2, .32f));
+        Text("Номер города", 18, "ffedc4");
+        var generator = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        column.AddChild(generator);
+        var seed = new SpinBox { MinValue = 1, MaxValue = 999999, Step = 1, Value = _city.CitySeed, CustomMinimumSize = new(162, 45) };
+        seed.GetLineEdit().AddThemeFontSizeOverride("font_size", 20);
+        generator.AddChild(seed);
+        void Rebuild(int number)
+        {
+            seed.Value = number;
+            _city.Generate(number);
+            Visit(new(0, .18f, -59), 0, .13f);
+        }
+        Option(generator, "Построить", () => { seed.Apply(); Rebuild((int)seed.Value); });
+        Option(generator, "Случайный", () => Rebuild(GD.RandRange(1, 999999)));
         Action("Выйти", () => GetTree().Quit());
     }
 }

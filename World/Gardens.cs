@@ -61,23 +61,53 @@ internal sealed partial class Town
     private void Tree(float x, float z, float height, bool blossom = false)
     {
         _trees++;
-        var bark = C("78533b");
-        float h = height * .53f;
-        Post(x, .14f, z, .73f, .16f, Stone, 12);
-        Post(x, .25f, z, .62f, .11f, Walnut, 12);
-        Post(x, h / 2, z, .215f, h, bark, 8, .14f);
-        Solid(x, h / 2, z, .44f, h, .44f);
-        Color leaf = blossom ? C("ed86a3") : One(C("75a039"), C("85a647"), C("579451"), C("649241"));
-        for (int i = 0; i < 8; i++)
+        Solid(x, height / 4, z, height * .06f, height / 2, height * .06f);
+        At(x, .1f, z, Rand(0, Tau), () =>
         {
-            var p = V(x, h, z) + Polar(i * 2.4f, Rand(.128f, .23f) * height, Rand(.03f, .19f) * height);
-            Rod(V(x, h * .53f, z), p, .097f, bark, 6, .045f);
-            float r = height * Rand(.148f, .22f);
-            Oval(p.X, p.Y, p.Z, r * 1.2f, r, r, Tone(leaf, Rand(.81f, 1.11f)), 8, 5, .24f);
-            var q = p + Polar(i * 2.4f, r * .85f, .21f);
-            Oval(q.X, q.Y, q.Z, r * .56f, r * .56f, r * .56f, Tone(leaf, 1.1f), 6, 4, .22f);
+            int variant = blossom ? 4 : Pick(4);
+            Repeat("Canopy" + variant, 147, () => Canopy(variant, false), height / 8);
+            Repeat("Grove" + variant, 590, () => Canopy(variant, true), height / 8, 144);
+        });
+    }
+
+    private void Canopy(int variant, bool distant)
+    {
+        var leaf = C(variant switch { 0 => "7d9548", 1 => "718846", 2 => "597b43", 3 => "829353", _ => "d88c97" }, 16);
+        var bark = C("605043", 6);
+        if (distant)
+        {
+            Post(0, 2.5f, 0, .23f, 5, bark, 5, .1f);
+            Oval(0, 5.86f, 0, 3.27f, 2.43f, 3.27f, Tone(leaf, .88f), 9, 6, .23f);
+            return;
         }
-        Oval(x, height * .79f, z, .26f * height, .22f * height, .26f * height, Tone(leaf, 1.15f), 9, 6, .18f);
+        Post(0, .016f, 0, .63f, .075f, C("4b4136"), 12);
+        var fork = V(.09f, 2.95f, -.12f);
+        Rod(Vector3.Zero, fork, .236f, bark, 9, .147f);
+        for (int i = 0; i < 10; i++)
+        {
+            float a = i * 2.4f;
+            var joint = fork + Polar(a, Rand(.42f, 1.08f), Rand(.66f, 1.28f));
+            var tip = Polar(a, i < 7 ? Rand(1.35f, 1.91f) : .64f, i < 7 ? Rand(4.6f, 6.1f) : Rand(6.1f, 7.2f));
+            Rod(fork, joint, .113f, bark, 5, .072f);
+            Rod(joint, tip, .079f, bark, 5, .025f);
+            for (int j = 0; j < 6; j++)
+            {
+                var p = tip + Polar(j * 2.4f, Rand(.24f, .97f), Rand(-.58f, .65f));
+                Rod(tip, p, .032f, bark, 3, .008f);
+                var color = Tone(leaf, Rand(.72f, 1.13f) * (.48f + p.Y * .087f));
+                float r = Rand(.57f, .95f);
+                Oval(p.X, p.Y, p.Z, r, r * .78f, r, color, 6, 4, .39f);
+                for (int k = 0; k < 13; k++)
+                {
+                    var q = p + Polar(k * 2.4f, r * .89f, Rand(-.48f, .5f));
+                    var axis = Polar(k, .27f, Rand(-.27f, .23f));
+                    var across = Polar(k + Half, .25f, .17f);
+                    var tint = Tone(color, Rand(.87f, 1.21f));
+                    Face(q - axis, q + across, q + axis, tint);
+                    Face(q - axis, q - across, q + axis, tint);
+                }
+            }
+        }
     }
 
     private void Cypress(float x, float z, float h)
@@ -85,8 +115,16 @@ internal sealed partial class Town
         _trees++;
         Post(x, h * .24f, z, .16f, h * .48f, Wood);
         Solid(x, h / 2, z, .63f, h, .63f);
-        Oval(x, h * .52f, z, .76f, h * .36f, .77f, C("346751"), 8, 6, .14f);
-        Oval(x, h * .74f, z, .54f, h * .3f, .54f, C("478056"), 8, 6, .17f);
+        At(x, 0, z, 0, () => Repeat("Cypress", 330, () =>
+        {
+            Oval(0, 4.65f, 0, .68f, 3.69f, .68f, C("34553b", 16), 9, 8, .16f);
+            for (int i = 0; i < 38; i++)
+            {
+                var p = Polar(i * 2.39f, .55f - i * .011f, 1.91f + i * .17f);
+                float r = .38f - .005f * i;
+                Oval(p.X, p.Y, p.Z, r, .86f, r, Tone(C("466138", 16), Rand(.74f, 1.22f)), 5, 4, .35f);
+            }
+        }, h / 8.6f));
     }
 
     private void Palm(float x, float z, float h)
